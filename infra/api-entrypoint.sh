@@ -19,6 +19,14 @@ if is_prod; then
 	# PROD : ne migre JAMAIS au boot (incident 2026-08-05). Vérifie que le schéma est déjà à head ;
 	# refuse de démarrer sinon (schéma/code désalignés = fail-closed, bruyant). La migration prod est
 	# une étape explicite et sauvegardée de `infra/deploy-prod.sh`.
+	# La gate suppose un head UNIQUE. 0 head (alembic cassé / layout d'image refactoré → `head_rev`
+	# vide des deux côtés = faux-vert) ou >1 (multi-head après un merge foireux → `head -1` non
+	# déterministe) = config non fiable → refus explicite plutôt qu'un démarrage à l'aveugle.
+	head_count="$(alembic heads 2>/dev/null | grep -cE '[0-9]{4}_[0-9a-z_]+')"
+	if [ "$head_count" != 1 ]; then
+		echo "🔴 [entrypoint] alembic heads = $head_count (attendu 1) — migrations non fiables, refus." >&2
+		exit 1
+	fi
 	current="$(alembic current 2>/dev/null | grep -oE '[0-9]{4}_[0-9a-z_]+' | head -1)"
 	head_rev="$(alembic heads 2>/dev/null | grep -oE '[0-9]{4}_[0-9a-z_]+' | head -1)"
 	if [ "$current" != "$head_rev" ]; then
