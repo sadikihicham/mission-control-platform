@@ -19,7 +19,7 @@ Gate P6 prouvé ici :
 """
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -73,13 +73,14 @@ def _make_agent_with_cred(db, *, tenant=LOCAL_INSTALLATION_ID, scopes=("ingest",
 
 
 def _usage_ev(agent_key, seq, *, input_tokens, output_tokens, provider="anthropic",
-              model="claude-sonnet", run_id=None, project_id=None, event_id=None):
+              model="claude-sonnet", run_id=None, project_id=None, event_id=None,
+              occurred_at=None):
     ev = {
         "event_id": event_id or str(uuid.uuid4()),
         "agent_key": agent_key,
         "sequence": seq,
         "event_type": "usage.recorded",
-        "occurred_at": _T0.isoformat().replace("+00:00", "Z"),
+        "occurred_at": (occurred_at or _T0).isoformat().replace("+00:00", "Z"),
         "payload": {
             "provider": provider,
             "model": model,
@@ -219,7 +220,8 @@ def test_budget_update_optimistic_lock(client, admin_token):
 
 
 def _make_budget(db, *, tenant=LOCAL_INSTALLATION_ID, amount, on_exceed="alert",
-                 scope_type="installation", scope_id=None, thresholds=None):
+                 scope_type="installation", scope_id=None, thresholds=None,
+                 period="monthly"):
     budget = AgentBudget(
         installation_id=tenant,
         scope_type=scope_type,
@@ -227,6 +229,7 @@ def _make_budget(db, *, tenant=LOCAL_INSTALLATION_ID, amount, on_exceed="alert",
         amount_limit=Decimal(amount),
         on_exceed=on_exceed,
         thresholds=thresholds or [50, 80, 100],
+        period=period,
     )
     db.add(budget)
     db.commit()
@@ -303,9 +306,18 @@ def _make_run(client, db, secret, agent_key):
 
 
 def test_budget_block_new_runs_blocks_command(client, db, admin_token):
-    """Budget dépassé (block_new_runs) → soumission de commande refusée (budget_exceeded)."""
+    """Budget dépassé (block_new_runs) → soumission de commande refusée (budget_exceeded).
+
+    `period="total"` est ESSENTIEL et n'est pas un détail : le gate calcule la consommation sur la
+    fenêtre de la période **à l'instant de la commande**, alors que les usages du fichier sont
+    horodatés `_T0` (constante). Avec le défaut `monthly`, ce test ne passait que tant que `_T0`
+    tombait dans le mois courant — il a rougi tout seul le 1ᵉʳ du mois suivant sans qu'une ligne de
+    code change. Ce qu'on veut éprouver ici, c'est le comportement `on_exceed`, pas le calendrier.
+    La fenêtre elle-même est couverte par `test_budget_gate_ignore_usage_hors_fenetre`.
+    """
     agent, secret = _make_agent_with_cred(db)
-    _make_budget(db, amount="5", on_exceed="block_new_runs", scope_type="agent", scope_id=agent.id)
+    _make_budget(db, amount="5", on_exceed="block_new_runs", scope_type="agent", scope_id=agent.id,
+                 period="total")
     rid = _make_run(client, db, secret, agent.agent_key)
     # Consommation 30 >> 5 (dépassé) sur cet agent.
     _ingest(client, secret, [_usage_ev(agent.agent_key, 10, input_tokens=10000, output_tokens=0)])
@@ -318,10 +330,60 @@ def test_budget_block_new_runs_blocks_command(client, db, admin_token):
     assert r.status_code == 409 and r.json()["error"]["code"] == "budget_exceeded"
 
 
+def test_budget_gate_ignore_usage_hors_fenetre(client, db, admin_token):
+    """Le gate ne compte QUE la consommation de la fenêtre courante — et cette fenêtre est calculée
+    à l'instant de la commande, pas à celui de l'usage.
+
+    Trou de couverture comblé : aucun test n'éprouvait `period_start()`. Ce silence a coûté cher —
+    deux tests de gate en dépendaient **par accident** (usages horodatés dans le mois courant à
+    l'écriture) et ont rougi tout seuls au changement de mois, faisant passer un comportement CORRECT
+    pour une régression.
+
+    Le test est déterministe : la date d'usage est dérivée de `now`, jamais écrite en dur. Les deux
+    volets sont indissociables — le second prouve que l'usage a bien été ingéré, donc que le premier
+    ne passe pas « parce qu'il n'y a rien » (sinon il serait vert pour la mauvaise raison).
+    """
+    debut_mois = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    mois_precedent = debut_mois - timedelta(days=1)  # toujours hors fenêtre mensuelle courante
+
+    # Volet 1 — budget MENSUEL : l'usage du mois précédent ne compte pas ⇒ rien ne bloque.
+    agent_a, secret_a = _make_agent_with_cred(db)
+    _make_budget(db, amount="5", on_exceed="block_new_runs", scope_type="agent",
+                 scope_id=agent_a.id, period="monthly")
+    rid_a = _make_run(client, db, secret_a, agent_a.agent_key)
+    _ingest(client, secret_a, [_usage_ev(agent_a.agent_key, 10, input_tokens=10000,
+                                         output_tokens=0, occurred_at=mois_precedent)])
+    r = client.post(f"/agent-control/v1/runs/{rid_a}/commands",
+                    json={"command_type": "noop"}, headers=auth(admin_token))
+    assert r.status_code == 201, (
+        "un usage antérieur à la fenêtre mensuelle ne doit pas bloquer le mois courant — "
+        f"obtenu {r.status_code}: {r.text}"
+    )
+
+    # Volet 2 — MÊME usage, budget `total` (pas de fenêtre) ⇒ il compte, et il bloque.
+    agent_b, secret_b = _make_agent_with_cred(db)
+    _make_budget(db, amount="5", on_exceed="block_new_runs", scope_type="agent",
+                 scope_id=agent_b.id, period="total")
+    rid_b = _make_run(client, db, secret_b, agent_b.agent_key)
+    _ingest(client, secret_b, [_usage_ev(agent_b.agent_key, 10, input_tokens=10000,
+                                         output_tokens=0, occurred_at=mois_precedent)])
+    r = client.post(f"/agent-control/v1/runs/{rid_b}/commands",
+                    json={"command_type": "noop"}, headers=auth(admin_token))
+    assert r.status_code == 409 and r.json()["error"]["code"] == "budget_exceeded", (
+        "sans fenêtre, le même usage DOIT bloquer — sinon le volet 1 passait faute d'usage ingéré, "
+        f"pas grâce à la fenêtre. Obtenu {r.status_code}: {r.text}"
+    )
+
+
 def test_budget_require_approval_holds_command(client, db, admin_token):
-    """Budget dépassé (require_approval) → commande retenue même si policy=allow."""
+    """Budget dépassé (require_approval) → commande retenue même si policy=allow.
+
+    `period="total"` pour la même raison que `test_budget_block_new_runs_blocks_command` : rendre le
+    test indépendant du calendrier.
+    """
     agent, secret = _make_agent_with_cred(db, scopes=("ingest", "commands"))
-    _make_budget(db, amount="5", on_exceed="require_approval", scope_type="agent", scope_id=agent.id)
+    _make_budget(db, amount="5", on_exceed="require_approval", scope_type="agent", scope_id=agent.id,
+                 period="total")
     rid = _make_run(client, db, secret, agent.agent_key)
     _ingest(client, secret, [_usage_ev(agent.agent_key, 10, input_tokens=10000, output_tokens=0)])
 
