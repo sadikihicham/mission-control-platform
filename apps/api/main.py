@@ -48,7 +48,22 @@ async def lifespan(app: FastAPI):
     await ws_module.stop()
 
 
-app = FastAPI(title=settings.app_name, lifespan=lifespan)
+# La documentation interactive (`/docs`, `/redoc`) et le schéma (`/openapi.json`) n'existent QUE hors
+# production. Ils étaient servis publiquement et sans authentification sur `api.ag.<domaine>` (constaté
+# le 2026-08-05) : les routes métier sont bien protégées, donc aucune donnée ne fuyait, mais la surface
+# d'API complète — 59 routes, leurs schémas et leurs paramètres — était énumérable par n'importe qui.
+# C'est de la reconnaissance offerte, sur un cockpit interne qui n'a aucun consommateur public.
+# On réutilise `est_environnement_dev` (et non un test `== "prod"`) parce qu'il se resserre sur
+# l'inconnu : un `ENVIRONMENT` mal orthographié ferme la doc au lieu de l'ouvrir.
+_docs_exposees = settings.est_environnement_dev
+
+app = FastAPI(
+    title=settings.app_name,
+    lifespan=lifespan,
+    docs_url="/docs" if _docs_exposees else None,
+    redoc_url="/redoc" if _docs_exposees else None,
+    openapi_url="/openapi.json" if _docs_exposees else None,
+)
 
 app.add_middleware(
     CORSMiddleware,
