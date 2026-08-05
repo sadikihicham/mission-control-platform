@@ -1,5 +1,8 @@
 #!/usr/bin/env sh
-# Entrypoint API : migre la base, seed (idempotent, dev/test only), puis lance uvicorn.
+# Entrypoint API : en DEV migre la base ; en PROD la migration est une étape EXPLICITE du deploy
+# (`infra/deploy-prod.sh`), JAMAIS un effet de bord d'un démarrage de conteneur — un `docker compose up`
+# / redémarrage a migré la prod 0006→0016 en silence le 2026-08-05. En prod l'entrypoint VÉRIFIE
+# seulement que le schéma est à head et refuse de démarrer sinon. Puis seed (dev/test only) et uvicorn.
 set -e
 
 # Comparaison insensible à la casse + préfixe (aligné sur apps/api/routers/auth.py qui fait
@@ -12,8 +15,23 @@ is_prod() {
 	esac
 }
 
-echo "[entrypoint] alembic upgrade head"
-alembic upgrade head
+if is_prod; then
+	# PROD : ne migre JAMAIS au boot (incident 2026-08-05). Vérifie que le schéma est déjà à head ;
+	# refuse de démarrer sinon (schéma/code désalignés = fail-closed, bruyant). La migration prod est
+	# une étape explicite et sauvegardée de `infra/deploy-prod.sh`.
+	current="$(alembic current 2>/dev/null | grep -oE '[0-9]{4}_[0-9a-z_]+' | head -1)"
+	head_rev="$(alembic heads 2>/dev/null | grep -oE '[0-9]{4}_[0-9a-z_]+' | head -1)"
+	if [ "$current" != "$head_rev" ]; then
+		echo "🔴 [entrypoint] migrations EN ATTENTE en prod (current='$current' head='$head_rev')." >&2
+		echo "🔴 Le deploy doit migrer AVANT de démarrer l'app (alembic upgrade head, étape explicite)." >&2
+		echo "🔴 Refus de démarrer sur un schéma désaligné." >&2
+		exit 1
+	fi
+	echo "[entrypoint] prod : schéma déjà à head ($head_rev) — pas d'auto-migrate au boot."
+else
+	echo "[entrypoint] alembic upgrade head (dev/test)"
+	alembic upgrade head
+fi
 
 if is_prod; then
 	echo "[entrypoint] ENVIRONMENT=prod → seed démo sauté (aucun compte demo@infinity.ae en prod)"
