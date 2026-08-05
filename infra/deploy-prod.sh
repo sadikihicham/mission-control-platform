@@ -43,8 +43,12 @@ $DC exec -T postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U "$POSTGRE
 	|| { echo "refuse : backup pré-migration échoué — migration annulée" >&2; exit 1; }
 [ -s "$BACKUP" ] || { echo "refuse : backup pré-migration VIDE — migration annulée" >&2; exit 1; }
 # « non vide » ne prouve pas « complet » : un pg_dump interrompu (réseau, OOM) laisse un fichier tronqué
-# mais non vide. Le format texte se termine par un marqueur — l'exiger ferme ce trou (filet, pas preuve absolue).
-tail -n 5 "$BACKUP" | grep -q 'PostgreSQL database dump complete' \
+# mais non vide. Le format texte n'émet ce marqueur qu'à la toute fin d'un dump complet — l'exiger ferme
+# ce trou (filet, pas preuve absolue). On scanne le fichier ENTIER, pas `tail -n N` : les pg_dump récents
+# ajoutent des lignes `\unrestrict …` APRÈS le marqueur, qui le repoussent hors d'une petite fenêtre de
+# queue (mesuré le 2026-08-05 : marqueur pile à la position -5, à une ligne d'un false-abort). Un dump
+# tronqué ne contient le marqueur nulle part → scanner tout le fichier ne relâche pas la garde.
+grep -q 'PostgreSQL database dump complete' "$BACKUP" \
 	|| { echo "refuse : backup pré-migration INCOMPLET (marqueur de fin pg_dump absent) — migration annulée" >&2; exit 1; }
 
 # 4. Migration EXPLICITE et ANNONCÉE (le cœur du correctif — plus jamais un effet de bord d'un boot).
