@@ -52,4 +52,7 @@ echo "→ migrations (alembic upgrade head, étape explicite du deploy)"
 $DC run --rm ag-api alembic upgrade head
 
 # 5. Démarrer l'app (l'entrypoint prod vérifie seulement que le schéma est à head, ne migre pas).
-exec $DC up -d ag-api ag-web
+#    `--wait` (compose >= 2.24, déjà exigé plus haut) : bloque jusqu'à healthy et retourne ≠0 si l'app
+#    ne devient pas saine — sans lui, `up -d` sort 0 dès la CRÉATION du conteneur et un refus de boot
+#    fail-closed (schéma désaligné, gate d'entrypoint) serait rapporté comme un deploy RÉUSSI.
+exec $DC up -d --wait ag-api ag-web

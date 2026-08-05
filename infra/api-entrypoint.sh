@@ -22,7 +22,10 @@ if is_prod; then
 	# La gate suppose un head UNIQUE. 0 head (alembic cassé / layout d'image refactoré → `head_rev`
 	# vide des deux côtés = faux-vert) ou >1 (multi-head après un merge foireux → `head -1` non
 	# déterministe) = config non fiable → refus explicite plutôt qu'un démarrage à l'aveugle.
-	head_count="$(alembic heads 2>/dev/null | grep -cE '[0-9]{4}_[0-9a-z_]+')"
+	# `|| true` : `grep -c` sort code 1 quand le compte est 0 (aucun match) ; sans lui, `set -e`
+	# tuerait le script sur l'assignation AVANT le refus explicite ci-dessous — fail-closed muet au
+	# lieu de bruyant, précisément dans le cas (0 head) que le message vise. grep a déjà imprimé "0".
+	head_count="$(alembic heads 2>/dev/null | grep -cE '[0-9]{4}_[0-9a-z_]+' || true)"
 	if [ "$head_count" != 1 ]; then
 		echo "🔴 [entrypoint] alembic heads = $head_count (attendu 1) — migrations non fiables, refus." >&2
 		exit 1
