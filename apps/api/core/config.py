@@ -76,6 +76,22 @@ class Settings(BaseSettings):
         return self.environment.strip().lower() in _ENVS_DEV
 
     @property
+    def docs_urls(self) -> dict[str, str | None]:
+        """URLs de la doc interactive à passer à `FastAPI(**...)`.
+
+        En dev/test : dict VIDE → FastAPI garde ses défauts (/docs, /redoc, /openapi.json).
+        Hors dev (prod/staging/preprod/inconnu) : les TROIS sont désactivées (None). Ce cockpit
+        interne de supervision n'a pas à publier son plan d'API. Incident 2026-08-05 :
+        `api.ag.infinityauh.com/docs` + `/openapi.json` (59 routes) étaient servis PUBLIQUEMENT,
+        sans auth. Ce garde est un failsafe AU NIVEAU DU CODE qui survit à une dérive infra — un
+        domaine public rouvert par erreur au deploy (ce qui a précisément rouvert le trou le 05/08)
+        ne réexpose plus la doc, indépendamment de la config Caddy. Défense en profondeur : le
+        retrait d'Internet (Tailscale-only) reste le fix structurel, celui-ci en est le filet."""
+        if self.est_environnement_dev:
+            return {}
+        return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+
+    @property
     def pont_sgi_configure(self) -> bool:
         """Le webhook entrant SGI (ADR-0011) est-il réellement authentifiable ?
 

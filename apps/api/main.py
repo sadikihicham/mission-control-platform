@@ -48,7 +48,7 @@ async def lifespan(app: FastAPI):
     await ws_module.stop()
 
 
-app = FastAPI(title=settings.app_name, lifespan=lifespan)
+app = FastAPI(title=settings.app_name, lifespan=lifespan, **settings.docs_urls)
 
 app.add_middleware(
     CORSMiddleware,
