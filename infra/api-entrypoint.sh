@@ -27,8 +27,32 @@ if is_prod; then
 		echo "🔴 [entrypoint] alembic heads = $head_count (attendu 1) — migrations non fiables, refus." >&2
 		exit 1
 	fi
-	current="$(alembic current 2>/dev/null | grep -oE '[0-9]{4}_[0-9a-z_]+' | head -1)"
 	head_rev="$(alembic heads 2>/dev/null | grep -oE '[0-9]{4}_[0-9a-z_]+' | head -1)"
+	# ⚠️ DISTINGUER « base injoignable » de « schéma en retard ». `alembic current` interroge la DB :
+	# au boot (reboot du VPS, `docker start ag-api` qui ignore `depends_on`), Postgres peut n'être pas
+	# encore prêt. Avaler cet échec (`2>/dev/null` → sortie vide) le ferait lire « migrations EN ATTENTE »
+	# → exit 1 → api couchée (`RestartPolicy=no`) : on troquerait une migration silencieuse contre une
+	# INDISPONIBILITÉ silencieuse (le symétrique du bug corrigé). On attend donc la base (borné, ~30 s),
+	# puis on juge sur le CODE DE SORTIE : échec = injoignable (message distinct) ; succès = état réel du
+	# schéma (DB joignable mais à AUCUNE révision = exit 0 + sortie vide = vraiment « en attente »).
+	current_out=""
+	reachable=0
+	i=0
+	while [ "$i" -lt 30 ]; do
+		if current_out="$(alembic current 2>&1)"; then
+			reachable=1
+			break
+		fi
+		i=$((i + 1))
+		sleep 1
+	done
+	if [ "$reachable" != 1 ]; then
+		echo "🔴 [entrypoint] base INJOIGNABLE après ${i}s — impossible de juger le schéma. Refus." >&2
+		echo "🔴 (Ce n'est PAS une migration en attente : vérifier Postgres / l'ordre de démarrage ;" >&2
+		echo "🔴  NE PAS lancer de migration à l'aveugle.)" >&2
+		exit 1
+	fi
+	current="$(printf '%s' "$current_out" | grep -oE '[0-9]{4}_[0-9a-z_]+' | head -1)"
 	if [ "$current" != "$head_rev" ]; then
 		echo "🔴 [entrypoint] migrations EN ATTENTE en prod (current='$current' head='$head_rev')." >&2
 		echo "🔴 Le deploy doit migrer AVANT de démarrer l'app (alembic upgrade head, étape explicite)." >&2

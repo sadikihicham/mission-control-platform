@@ -42,6 +42,10 @@ echo "→ backup pré-migration → $BACKUP"
 $DC exec -T postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$BACKUP" \
 	|| { echo "refuse : backup pré-migration échoué — migration annulée" >&2; exit 1; }
 [ -s "$BACKUP" ] || { echo "refuse : backup pré-migration VIDE — migration annulée" >&2; exit 1; }
+# « non vide » ne prouve pas « complet » : un pg_dump interrompu (réseau, OOM) laisse un fichier tronqué
+# mais non vide. Le format texte se termine par un marqueur — l'exiger ferme ce trou (filet, pas preuve absolue).
+tail -n 5 "$BACKUP" | grep -q 'PostgreSQL database dump complete' \
+	|| { echo "refuse : backup pré-migration INCOMPLET (marqueur de fin pg_dump absent) — migration annulée" >&2; exit 1; }
 
 # 4. Migration EXPLICITE et ANNONCÉE (le cœur du correctif — plus jamais un effet de bord d'un boot).
 echo "→ migrations (alembic upgrade head, étape explicite du deploy)"
