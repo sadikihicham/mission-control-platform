@@ -157,34 +157,6 @@ const BOTS = {
       <path d="M10.5 33.5 Q10.5 28.5 15 27.8 H25 Q29.5 28.5 29.5 33.5" />
     </g>
   ),
-  // PRODUCT — squircle head, isometric cube antenna emblem, roadmap baseline.
-  product: (
-    <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20 9V6.8" />
-      <path d="M20 2.1 22.3 3.4 V6 L20 7.3 17.7 6 V3.4 Z" fill="currentColor" fillOpacity=".22" strokeLinejoin="round" />
-      <rect x="11" y="9" width="18" height="16" rx="6" fill="currentColor" fillOpacity=".08" />
-      <circle cx="16" cy="17" r="1.3" fill="currentColor" stroke="none" />
-      <circle cx="24" cy="17" r="1.3" fill="currentColor" stroke="none" />
-      <path d="M14.5 21.4h11" opacity=".4" />
-      <path d="M10.5 33.5 Q10.5 28.5 15 27.8 H25 Q29.5 28.5 29.5 33.5" />
-    </g>
-  ),
-  // SUPPORT — squircle head with a headset (ear cups + boom mic).
-  support: (
-    <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20 9V7.4" />
-      <circle cx="20" cy="6" r="1.1" fill="currentColor" stroke="none" />
-      <path d="M10.8 15.8a9.2 9.2 0 0 1 18.4 0" />
-      <circle cx="10.8" cy="17.5" r="2" fill="currentColor" fillOpacity=".16" />
-      <circle cx="29.2" cy="17.5" r="2" fill="currentColor" fillOpacity=".16" />
-      <rect x="11" y="9" width="18" height="16" rx="6" fill="currentColor" fillOpacity=".08" />
-      <circle cx="16.2" cy="17.5" r="1.2" fill="currentColor" stroke="none" />
-      <circle cx="23.8" cy="17.5" r="1.2" fill="currentColor" stroke="none" />
-      <path d="M29.2 19.5q1.7 1 1.7 3.4" />
-      <circle cx="30.9" cy="23.1" r="1" fill="currentColor" stroke="none" />
-      <path d="M10.5 33.5 Q10.5 28.5 15 27.8 H25 Q29.5 28.5 29.5 33.5" />
-    </g>
-  ),
   // HR — squircle head, heart antenna emblem, warm smile.
   hr: (
     <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -218,8 +190,6 @@ const ROLE_LABEL = {
   finance: "Finance",
   marketing: "Marketing",
   sales: "Ventes",
-  product: "Produit",
-  support: "Support",
   hr: "RH",
 };
 
