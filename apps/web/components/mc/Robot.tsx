@@ -9,6 +9,19 @@
 // Map structural tree roles -> a business role used for the avatar.
 const ROLE_ALIAS = { orchestrator: "director", lead: "engineer", worker: "developer" };
 
+// Map department names (Depts.tsx demo seed, `agents.module`) -> a business
+// role used for the avatar. Distinct from ROLE_ALIAS (dev hierarchy tree
+// roles) — a department is not a tree position, so it gets its own table.
+const DEPARTMENT_ROLE = {
+  "Direction (CEO)": "direction",
+  "Finance": "finance",
+  "Marketing": "marketing",
+  "Ventes": "sales",
+  "Produit": "product",
+  "Support client": "support",
+  "RH": "hr",
+};
+
 // Each entry returns the inner <g> of a 40×40 viewBox robot.
 const BOTS = {
   // DIRECTOR — crowned pentagon head, diamond antenna, broad epaulettes. Commanding.
@@ -120,7 +133,79 @@ const BOTS = {
       <path d="M11 34 Q11 29.2 15 28.6 H25 Q29 29.2 29 34" />
     </g>
   ),
+  // MARKETING — squircle head, bullhorn antenna emblem, upbeat smile.
+  marketing: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 9V6.1" />
+      <path d="M17.3 2.2 22.6 0.8 V6.5 L17.3 5.1 Z" fill="currentColor" fillOpacity=".85" stroke="none" strokeLinejoin="round" />
+      <rect x="16.3" y="3" width="1.1" height="2.3" rx=".4" fill="currentColor" stroke="none" />
+      <rect x="11" y="9" width="18" height="16" rx="6" fill="currentColor" fillOpacity=".08" />
+      <circle cx="16.4" cy="17" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="23.6" cy="17" r="1.3" fill="currentColor" stroke="none" />
+      <path d="M16.5 21.3q3.5 2 7 0" opacity=".55" />
+      <path d="M10.5 33.5 Q10.5 28.5 15 27.8 H25 Q29.5 28.5 29.5 33.5" />
+    </g>
+  ),
+  // SALES — squircle head, target/bullseye antenna emblem (hitting quota).
+  sales: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 9V6.6" />
+      <circle cx="20" cy="4" r="2.1" />
+      <circle cx="20" cy="4" r=".8" fill="currentColor" stroke="none" />
+      <rect x="11" y="9" width="18" height="16" rx="6" fill="currentColor" fillOpacity=".08" />
+      <circle cx="16" cy="17" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="24" cy="17" r="1.3" fill="currentColor" stroke="none" />
+      <path d="M15.5 21.6h9" opacity=".45" />
+      <path d="M10.5 33.5 Q10.5 28.5 15 27.8 H25 Q29.5 28.5 29.5 33.5" />
+    </g>
+  ),
+  // PRODUCT — squircle head, isometric cube antenna emblem, roadmap baseline.
+  product: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 9V6.8" />
+      <path d="M20 2.1 22.3 3.4 V6 L20 7.3 17.7 6 V3.4 Z" fill="currentColor" fillOpacity=".22" strokeLinejoin="round" />
+      <rect x="11" y="9" width="18" height="16" rx="6" fill="currentColor" fillOpacity=".08" />
+      <circle cx="16" cy="17" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="24" cy="17" r="1.3" fill="currentColor" stroke="none" />
+      <path d="M14.5 21.4h11" opacity=".4" />
+      <path d="M10.5 33.5 Q10.5 28.5 15 27.8 H25 Q29.5 28.5 29.5 33.5" />
+    </g>
+  ),
+  // SUPPORT — squircle head with a headset (ear cups + boom mic).
+  support: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 9V7.4" />
+      <circle cx="20" cy="6" r="1.1" fill="currentColor" stroke="none" />
+      <path d="M10.8 15.8a9.2 9.2 0 0 1 18.4 0" />
+      <circle cx="10.8" cy="17.5" r="2" fill="currentColor" fillOpacity=".16" />
+      <circle cx="29.2" cy="17.5" r="2" fill="currentColor" fillOpacity=".16" />
+      <rect x="11" y="9" width="18" height="16" rx="6" fill="currentColor" fillOpacity=".08" />
+      <circle cx="16.2" cy="17.5" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="23.8" cy="17.5" r="1.2" fill="currentColor" stroke="none" />
+      <path d="M29.2 19.5q1.7 1 1.7 3.4" />
+      <circle cx="30.9" cy="23.1" r="1" fill="currentColor" stroke="none" />
+      <path d="M10.5 33.5 Q10.5 28.5 15 27.8 H25 Q29.5 28.5 29.5 33.5" />
+    </g>
+  ),
+  // HR — squircle head, heart antenna emblem, warm smile.
+  hr: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 9V6.4" />
+      <path d="M20 5.6c-.9-1.4-3.1-1-3.1.5 0 1.3 1.8 2.2 3.1 3.3 1.3-1.1 3.1-2 3.1-3.3 0-1.5-2.2-1.9-3.1-.5z" fill="currentColor" stroke="none" />
+      <rect x="11" y="9" width="18" height="16" rx="6" fill="currentColor" fillOpacity=".08" />
+      <circle cx="16" cy="17" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="24" cy="17" r="1.3" fill="currentColor" stroke="none" />
+      <path d="M16.5 21.3q3.5 2 7 0" opacity=".55" />
+      <path d="M10.5 33.5 Q10.5 28.5 15 27.8 H25 Q29.5 28.5 29.5 33.5" />
+    </g>
+  ),
 };
+
+// Direction/Finance reuse the existing director/analyst silhouettes as-is
+// (crown = leadership, bar-chart visor = numbers — already a good fit) under
+// their own key so the department label stays decoupled from the dev-role one.
+BOTS.direction = BOTS.director;
+BOTS.finance = BOTS.analyst;
 
 const ROLE_LABEL = {
   director: "Director",
@@ -131,10 +216,18 @@ const ROLE_LABEL = {
   tester: "Tester",
   security: "Security",
   data: "Data",
+  direction: "Direction",
+  finance: "Finance",
+  marketing: "Marketing",
+  sales: "Ventes",
+  product: "Produit",
+  support: "Support",
+  hr: "RH",
 };
 
 function resolveRole(role) {
   if (!role) return "developer";
+  if (DEPARTMENT_ROLE[role]) return DEPARTMENT_ROLE[role];
   if (ROLE_ALIAS[role]) return ROLE_ALIAS[role];
   return BOTS[role] ? role : "developer";
 }
