@@ -3,8 +3,11 @@
 
 // Depts.tsx — vue « organigramme » : regroupement live des agents par module.
 // Il n'existe aucune notion de département/équipe côté backend : cette vue
-// regroupe simplement les agents réels (GET /agents) par leur champ `module`,
-// sans organigramme figé ni coût — voir CLAUDE.md / CONTRACTS.md.
+// regroupe les agents réels (GET /agents) par leur champ `module`, sans coût
+// — voir CLAUDE.md / CONTRACTS.md. Restreinte aux vrais départements d'une
+// société (liste blanche ci-dessous) pour ne pas afficher les modules
+// techniques du dépôt (M0-infra, M9-security, ...) qui partagent le même
+// champ `module` mais n'ont rien d'un département métier.
 
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/mc/icons";
@@ -69,6 +72,22 @@ const TR = {
 // clé de regroupement pour les agents sans module renseigné
 const UNASSIGNED = "__unassigned__";
 
+// départements réels d'une société — tout module hors de cette liste (ex. les
+// modules techniques du dépôt M0-infra, M9-security, ...) est exclu de la vue.
+const COMPANY_DEPARTMENTS = new Set([
+  "direction (ceo)", "pdg", "ceo", "direction générale",
+  "finance", "financière", "direction financière",
+  "marketing",
+  "rh", "hr", "ressources humaines",
+  "vente & achat", "ventes", "vente achat", "achats",
+  "stock",
+  "logistique",
+  "qualité",
+  "production",
+  "audit",
+  "étude et stratégie", "étude & stratégie", "stratégie",
+]);
+
 // palette fixe + hash de chaîne : couleur stable par module, sans liste figée
 const HUES = ["#d97757", "#3fb6a8", "#6b8cff", "#e0a23f", "#b07ae8", "#5bb0e8", "#e0567a", "#8b93a7"];
 function hueFor(key) {
@@ -80,7 +99,13 @@ function hueFor(key) {
 function groupsOf(agents) {
   const map = new Map();
   for (const a of agents) {
-    const key = a.module && a.module.trim() ? a.module : UNASSIGNED;
+    if (!a.module || !a.module.trim()) {
+      if (!map.has(UNASSIGNED)) map.set(UNASSIGNED, []);
+      map.get(UNASSIGNED).push(a);
+      continue;
+    }
+    if (!COMPANY_DEPARTMENTS.has(a.module.trim().toLowerCase())) continue;
+    const key = a.module.trim();
     if (!map.has(key)) map.set(key, []);
     map.get(key).push(a);
   }

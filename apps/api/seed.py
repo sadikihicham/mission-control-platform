@@ -8,6 +8,7 @@ Ne crée plus aucun compte utilisateur de démo (retiré : ces comptes réappara
 """
 import os
 import sys
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -16,6 +17,8 @@ from apps.api.core.db import get_sessionmaker
 from apps.api.models import (
     LOCAL_INSTALLATION_ID,
     LOCAL_INSTALLATION_KEY,
+    Agent,
+    AgentState,
     MCInstallation,
     MCUserMapping,
     Project,
@@ -23,6 +26,7 @@ from apps.api.models import (
     Task,
     User,
 )
+from apps.api.services.department_seed import DEPARTMENTS_DEMO
 from apps.api.services.project_seed import PROJECTS
 
 
@@ -94,6 +98,48 @@ def _seed_showcase(db: Session) -> None:
     db.commit()
 
 
+def _seed_departments(db: Session) -> None:
+    """Peuple des agents démo groupés par département métier (CEO, Finance, ...).
+
+    Réutilise le mécanisme live existant (Depts.tsx groupe les agents réels de la
+    table `agents` par leur champ `module`) plutôt qu'un mock frontend déconnecté :
+    ce sont de vraies lignes DB, marquées `meta.demo=True` pour rester repérables.
+    Idempotent par `agent_key` (préfixe "demo-dept-").
+
+    Les agents seedés en état `working` retomberont `stale` ~30s après le
+    démarrage de l'API si rien ne les re-heartbeat (comportement normal du
+    scanner de `realtime/ws.py`, pas un bug de ce seed) — `stale` reste affiché
+    normalement (bucket "en attente"), juste sans le pulse "live".
+    """
+    now = datetime.now(UTC)
+    created = 0
+    for dept in DEPARTMENTS_DEMO:
+        for a in dept["agents"]:
+            agent_key = f"demo-dept-{a['key']}"
+            if db.scalar(select(Agent).where(Agent.agent_key == agent_key)):
+                continue
+            meta = {"label": a["label"], "demo": True}
+            if "tasks_total" in a:
+                meta["tasks_done"] = a.get("tasks_done", 0)
+                meta["tasks_total"] = a["tasks_total"]
+            db.add(
+                Agent(
+                    agent_key=agent_key,
+                    module=dept["module"],
+                    state=AgentState(a["state"]),
+                    task=a["task"],
+                    progress=a["progress"],
+                    blocker=a.get("blocker"),
+                    last_heartbeat=now - timedelta(minutes=a.get("age_min", 0)),
+                    meta=meta,
+                )
+            )
+            created += 1
+    if created:
+        db.commit()
+        print(f"+ {created} agents démo « départements » (CEO/Finance/Marketing/...)")
+
+
 def run() -> None:
     if os.getenv("ENVIRONMENT", "").lower().startswith("prod"):
         print("refuse : ENVIRONMENT=prod, seed démo interdit en production", file=sys.stderr)
@@ -115,6 +161,9 @@ def run() -> None:
 
         # Vitrine d'orchestration persistée (projet + tâches + sous-tâches).
         _seed_showcase(db)
+
+        # Agents démo « départements » (CEO/Finance/Marketing/...) pour Depts.tsx.
+        _seed_departments(db)
 
         # --- Agent Control V1 : installation locale + mappings utilisateurs ---
         # Idempotent : conftest reconstruit le schéma via create_all (sans alembic),
