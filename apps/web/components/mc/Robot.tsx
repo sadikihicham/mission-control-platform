@@ -18,6 +18,12 @@ const DEPARTMENT_ROLE = {
   "Marketing": "marketing",
   "Vente & Achat": "sales",
   "RH": "hr",
+  "Stock": "stock",
+  "Logistique": "logistique",
+  "Qualité": "qualite",
+  "Production": "production",
+  "Audit": "audit",
+  "Étude et stratégie": "strategie",
 };
 
 // Each entry returns the inner <g> of a 40×40 viewBox robot.
@@ -176,6 +182,15 @@ const BOTS = {
 // their own key so the department label stays decoupled from the dev-role one.
 BOTS.direction = BOTS.director;
 BOTS.finance = BOTS.analyst;
+// Stock/Logistique/Production/Qualité/Audit/Étude et stratégie: no bespoke
+// artwork yet, reuse the closest existing silhouette under their own key —
+// same decoupling rationale as Direction/Finance above.
+BOTS.stock = BOTS.engineer;
+BOTS.logistique = BOTS.engineer;
+BOTS.production = BOTS.engineer;
+BOTS.qualite = BOTS.tester;
+BOTS.audit = BOTS.security;
+BOTS.strategie = BOTS.analyst;
 
 const ROLE_LABEL = {
   director: "Director",
@@ -191,6 +206,12 @@ const ROLE_LABEL = {
   marketing: "Marketing",
   sales: "Ventes",
   hr: "RH",
+  stock: "Stock",
+  logistique: "Logistique",
+  qualite: "Qualité",
+  production: "Production",
+  audit: "Audit",
+  strategie: "Étude et stratégie",
 };
 
 function resolveRole(role) {
