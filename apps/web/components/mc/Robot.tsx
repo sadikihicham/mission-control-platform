@@ -16,9 +16,7 @@ const DEPARTMENT_ROLE = {
   "Direction (CEO)": "direction",
   "Finance": "finance",
   "Marketing": "marketing",
-  "Ventes": "sales",
-  "Produit": "product",
-  "Support client": "support",
+  "Vente & Achat": "sales",
   "RH": "hr",
 };
 
